@@ -115,7 +115,10 @@ async def test_live_securities_and_board(client):
     ).structured_content
     assert s["rows_found"] > 10 and s["total_value_rial"] > 0
     b = (await client.call_tool("ime_board", {"kind": "fund", "limit": 3})).structured_content
-    assert b["found"] > 10 and b["symbols"][0]["last"]
+    if b["found"]:
+        assert b["symbols"] and b["symbols"][0]["last"]
+    else:
+        assert not b["symbols"] and "ime_securities" in b["note"]
 
 
 async def test_live_certificates(client):

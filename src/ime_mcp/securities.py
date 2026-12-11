@@ -300,11 +300,18 @@ async def ime_board(
 ) -> dict[str, Any]:
     """Market-view board (cdn.ime.co.ir) with the best bid and ask: use it to see where a fund or certificate trades now.
 
-    Live during the session; after the close the last session (see `time`, `date`). Value in Rial. Daily history:
+    Check `time` and `date` for quote freshness. The live feed may be empty. Value in Rial. Daily history:
     ime_securities.
     """
     param = {"fund": "sandoq", "certificate": "gavahi", "salaf": "salaf"}[kind]
     rows = await fetch(BOARD, params={"param": param})
+    if not rows:
+        return {
+            "kind": kind,
+            "found": 0,
+            "symbols": [],
+            "note": "The IME live board returned no quotes. Use ime_securities for daily history.",
+        }
     out = []
     for r in rows:
         if not _hit(f"{r.get('Symbol')} {r.get('Code')} {r.get('Name')} {r.get('EnName')}", search):
