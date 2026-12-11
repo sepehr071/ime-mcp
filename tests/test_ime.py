@@ -115,7 +115,9 @@ async def test_physical_gives_up_with_only_physical_rows(client, api):
 
 async def test_export_trades_use_the_grid_handler(client, api):
     api["/subsystems/ime/fiziki/export.ashx"] = fixture("export.json")
-    r = (await client.call_tool("ime_trades", {"market": "export", "date_from": "1405/08/01"})).structured_content
+    r = (
+        await client.call_tool("ime_trades", {"market": "export", "date_from": "1405/08/01", "date_to": "1405/08/09"})
+    ).structured_content
     assert r["count"] == 4 and r["trades"][0]["hall"]
     q = api.calls[0].url.params
     assert api.calls[0].method == "GET" and q["f"] == "1405/08/01" and q["lang"] == "8"
@@ -158,7 +160,9 @@ async def test_market_summary_combines_grids_and_rate(client, api):
 async def test_daily_totals_convert_chart_units(client, api):
     api[ASMX + "GetHomeNamaChartData"] = fixture("chart.json")
     r = (
-        await client.call_tool("ime_daily_totals", {"market": "options", "date_from": "1405/08/02"})
+        await client.call_tool(
+            "ime_daily_totals", {"market": "options", "date_from": "1405/08/02", "date_to": "1405/08/09"}
+        )
     ).structured_content
     first = json.loads(fixture("chart.json")["d"])[0]
     assert r["days"][0] == {
@@ -257,11 +261,10 @@ async def test_securities_kinds_and_change(client, api):
     api["/subsystems/ime/bazaremali/bazaremalidata.ashx"] = fixture("finance.json")
     latest = (await client.call_tool("ime_securities", {})).structured_content
     assert {x["date"] for x in latest["rows"]} == {"1405/08/09"}  # no dates: only the newest day
-    allr = (await client.call_tool("ime_securities", {"date_from": "1405/08/03", "limit": 100})).structured_content
+    dates = {"date_from": "1405/08/03", "date_to": "1405/08/09"}
+    allr = (await client.call_tool("ime_securities", {**dates, "limit": 100})).structured_content
     assert allr["rows_found"] == 9
-    funds = (
-        await client.call_tool("ime_securities", {"kind": "fund", "sort": "change", "date_from": "1405/08/03"})
-    ).structured_content
+    funds = (await client.call_tool("ime_securities", {**dates, "kind": "fund", "sort": "change"})).structured_content
     assert funds["rows_found"] == 3 and all(x["isin"].startswith("IRTK") for x in funds["rows"])
     moves = [abs(x["change_pct"] or 0) for x in funds["rows"]]
     assert moves == sorted(moves, reverse=True)
@@ -299,6 +302,14 @@ async def test_board_values_in_rial(client, api):
     top = max(raw, key=lambda x: x["Volume"])
     assert r["symbols"][0]["isin"] == top["Code"] and r["symbols"][0]["value_rial"] == round(top["Value"] * 1000)
     assert r["symbols"][0]["date"].startswith("14") and r["symbols"][0]["bid"] is not None
+
+
+async def test_empty_board_suggests_daily_history(client, api):
+    api["/getFinancialMarketData"] = []
+    result = await client.call_tool("ime_board", {"kind": "fund"})
+    assert not result.is_error, result.content[0].text
+    r = result.structured_content
+    assert r["found"] == 0 and not r["symbols"] and "ime_securities" in r["note"]
 
 
 async def test_requests_look_like_each_hosts_own_frontend(api):
