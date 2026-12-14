@@ -135,7 +135,9 @@ async def test_supply_pages_server_side(client, api):
 
 async def test_price_history_groups_by_symbol_and_day(client, api):
     api[ASMX + "GetAmareMoamelatList"] = fixture("trades_physical.json")
-    r = (await client.call_tool("ime_price_history", {"sub_cat": 9, "date_from": "1405/08/06"})).structured_content
+    r = (
+        await client.call_tool("ime_price_history", {"sub_cat": 9, "date_from": "1405/08/06", "date_to": "1405/08/09"})
+    ).structured_content
     assert r["series"] and r["symbols_found"] >= 1
     s = r["series"][0]
     assert s["symbol"] and s["unit"]
